@@ -1,0 +1,46 @@
+name: "ota-api"
+version: "0.3.6"
+license: "MIT"
+description: "OTA API is a component for ESP-IDF that simplifies HTTPS over-the-air firmware updates for ESP32-based applications. Configure the firmware URL and an optional server certificate in a single struct, then run the update synchronously or in a background task that automatically reboots into the new firmware."
+url: "https://github.com/PedroLuisDionisioFraga/esp32s3_ota-api"
+repository: "https://github.com/PedroLuisDionisioFraga/esp32s3_ota-api"
+documentation: "https://github.com/PedroLuisDionisioFraga/esp32s3_ota-api/tree/main/README.md"
+issues: "https://github.com/PedroLuisDionisioFraga/esp32s3_ota-api/issues"
+targets:
+  - esp32
+  - esp32s2
+  - esp32s3
+  - esp32c3
+  - esp32c5
+  - esp32c6
+  - esp32h2
+  - esp32p4
+tags:
+  - esp32
+  - ota
+  - https
+  - firmware
+  - update
+  - esp_https_ota
+examples:
+  - path: examples/basic
+  - path: examples/rollback
+  - path: examples/on_demand
+  - path: examples/advanced
+files:
+  exclude:
+    # Espressif CI leftovers kept in the repo but not shipped to the Registry
+    - "sdkconfig.ci*"
+    - "pytest_simple_ota.py"
+    - "examples/basic/pytest_simple_ota.py"
+    # Firmware payloads used only for local testing. Note that
+    # examples/common/certs/ca_cert.pem IS shipped: the examples embed it
+    # at build time, so excluding it breaks create-project-from-example.
+    - "examples/common/ota/**/*"
+    - "examples/common/certs/ca_key.pem"
+    - "test/**/*"
+    - ".devcontainer/**/*"
+    - ".vscode/**/*"
+    - ".claude/**/*"
+dependencies:
+  idf: ">=6.0.0"

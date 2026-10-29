@@ -1,0 +1,40 @@
+name: Build Examples
+
+on:
+  pull_request:
+  # Not main: everything reaches it through a pull request, which has already
+  # run this matrix. Building the merge commit again would only repeat it.
+  push:
+    branches:
+      - dev
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Keep the matrix small so CI stays fast; expand targets/versions as needed.
+        # idf_ver values are espressif/idf Docker tags: https://hub.docker.com/r/espressif/idf/tags
+        idf_ver: ["release-v6.0", "latest"]
+        # Subset of the targets declared in idf_component.yml, kept small so CI stays fast.
+        idf_target: ["esp32", "esp32s3", "esp32c3", "esp32c6", "esp32h2"]
+        # One entry per buildable project under examples/ (examples/common is
+        # shared assets, not a project).
+        example: ["basic", "rollback", "on_demand", "advanced"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Check out into a dir named after the component so the example's
+          # override_path (../../../) resolves to a folder called "ota-api".
+          # ESP-IDF names components after their directory, so the dir MUST
+          # match the component name or requirement resolution fails.
+          path: ota-api
+
+      - name: Build ${{ matrix.example }} example (IDF ${{ matrix.idf_ver }}, ${{ matrix.idf_target }})
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: ${{ matrix.idf_ver }}
+          target: ${{ matrix.idf_target }}
+          path: ota-api/examples/${{ matrix.example }}
