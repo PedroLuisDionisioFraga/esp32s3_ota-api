@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.11] - 2026-12-01
+
+### Added
+
+- `ota_api_config_t::client_cert_pem` and `client_key_pem`: optional mutual TLS credentials
+  forwarded to `esp_http_client_config_t` for HTTPS firmware downloads (platform OTA with
+  client authentication).
+
 ## [0.3.10] - 2026-11-16
 
 ### Fixed

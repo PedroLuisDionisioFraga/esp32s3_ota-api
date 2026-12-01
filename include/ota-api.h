@@ -142,6 +142,10 @@ typedef struct
                                                    CONFIG_ESP_HTTP_CLIENT_ENABLE_BASIC_AUTH */
   const char *http_password;                  /**< HTTP Basic password; used only with
                                                    http_username */
+  const char *client_cert_pem;                /**< Client certificate PEM for mutual TLS.
+                                                   NULL = none */
+  const char *client_key_pem;                 /**< Client private key PEM (unencrypted).
+                                                   Used only with client_cert_pem */
   esp_err_t (*crt_bundle_attach)(void *conf); /**< Trust-store hook used when
                                       cert_pem is NULL, typically
                                       esp_crt_bundle_attach. NULL = the
@@ -180,6 +184,8 @@ typedef struct
     .sha256 = NULL,                  \
     .http_username = NULL,           \
     .http_password = NULL,           \
+    .client_cert_pem = NULL,         \
+    .client_key_pem = NULL,          \
     .crt_bundle_attach = NULL,       \
     .disable_auto_redirect = false,  \
     .timeout_ms = 0,                 \

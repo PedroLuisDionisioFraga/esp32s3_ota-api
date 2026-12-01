@@ -166,6 +166,8 @@ ota_config.pre_activate_cb = save_pending_state; // last word before the image i
 
 Basic auth needs `CONFIG_ESP_HTTP_CLIENT_ENABLE_BASIC_AUTH=y`. An explicit `crt_bundle_attach` wins over `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`, so the server is still verified on a lab build.
 
+Optional mutual TLS: set both `client_cert_pem` and `client_key_pem` (unencrypted key PEM). They are forwarded to `esp_http_client` for the HTTPS handshake. Keep the PEM buffers alive until the update finishes, same as `cert_pem` and Basic credentials.
+
 With `disable_auto_redirect` the component stops using `esp_https_ota`, which follows redirects on its own, and drives `esp_http_client` and `esp_ota_*` itself: one GET, no `partial_download`, no retry. The image size is checked against the partition before anything is erased, and the error tells a failed transfer from a bad image:
 
 | Result | Meaning |

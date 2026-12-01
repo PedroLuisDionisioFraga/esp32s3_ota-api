@@ -193,6 +193,11 @@ esp_err_t ota_api_build_http_config(const ota_api_config_t *config, esp_http_cli
 #endif
   }
 
+  if (config->client_cert_pem != NULL)
+    http_config->client_cert_pem = config->client_cert_pem;
+  if (config->client_key_pem != NULL)
+    http_config->client_key_pem = config->client_key_pem;
+
   if (config->bind_netif)
   {
     esp_netif_get_netif_impl_name(config->bind_netif, ifr->ifr_name);
