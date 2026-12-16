@@ -21,6 +21,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/param.h>
 
 #include "esp_app_format.h"
@@ -150,6 +151,36 @@ static esp_err_t transfer(const ota_api_config_t *config, direct_ctx_t *ctx)
     else
       ESP_LOGE(TAG, "HTTP %d", status);
     return ESP_FAIL;
+  }
+
+  if (!config->partial_download)
+  {
+    const bool chunked = esp_http_client_is_chunked_response(ctx->client);
+    if (chunked || content_length <= 0)
+    {
+      ESP_LOGE(TAG,
+               "Download refused: positive Content-Length required (length=%" PRId64 ", chunked=%d)",
+               (int64_t)content_length,
+               chunked);
+      return ESP_ERR_INVALID_RESPONSE;
+    }
+
+    char content_type[64];
+    if (esp_http_client_get_header(ctx->client, "Content-Type", content_type, sizeof(content_type)) == ESP_OK)
+    {
+      char *semi = strchr(content_type, ';');
+      if (semi != NULL)
+        *semi = '\0';
+      if (strcasecmp(content_type, "application/octet-stream") != 0)
+      {
+        ESP_LOGE(TAG, "Download refused: Content-Type '%s' (expected application/octet-stream)", content_type);
+        return ESP_ERR_INVALID_RESPONSE;
+      }
+    }
+    else
+    {
+      ESP_LOGW(TAG, "Content-Type header absent; continuing");
+    }
   }
 
   const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
@@ -310,8 +341,11 @@ static esp_err_t transfer(const ota_api_config_t *config, direct_ctx_t *ctx)
 
   err = esp_ota_set_boot_partition(part);
   if (err != ESP_OK)
+  {
     ESP_LOGE(TAG, "Could not set the boot partition (%s)", esp_err_to_name(err));
-  return err;
+    return ESP_ERR_OTA_VALIDATE_FAILED;
+  }
+  return ESP_OK;
 }
 
 esp_err_t ota_api_run_direct(const ota_api_config_t *config)
