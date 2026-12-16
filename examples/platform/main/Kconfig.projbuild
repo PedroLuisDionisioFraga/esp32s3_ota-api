@@ -23,9 +23,8 @@ menu "Example Configuration"
     config EXAMPLE_PLATFORM_HTTP_PASSWORD
         string "HTTP Basic password (optional)"
         default ""
-        depends on EXAMPLE_PLATFORM_HTTP_USERNAME != ""
         help
-            Password paired with EXAMPLE_PLATFORM_HTTP_USERNAME.
+            Used only when EXAMPLE_PLATFORM_HTTP_USERNAME is non-empty.
 
     config EXAMPLE_PLATFORM_CONNECT_TIMEOUT_MS
         int "TCP/TLS connect timeout (ms)"

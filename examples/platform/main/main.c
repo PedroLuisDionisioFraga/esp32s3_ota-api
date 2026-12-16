@@ -40,7 +40,8 @@ static volatile bool s_ota_running;
 
 static void fill_platform_config(ota_api_config_t *ota_config)
 {
-  *ota_config = OTA_API_CONFIG_DEFAULT();
+  ota_api_config_t defaults = OTA_API_CONFIG_DEFAULT();
+  *ota_config = defaults;
 #ifdef CONFIG_EXAMPLE_SKIP_COMMON_NAME_CHECK
   ota_config->skip_common_name_check = true;
 #endif

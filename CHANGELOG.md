@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-16
+
+### Fixed
+
+- **examples/platform**: initialize `OTA_API_CONFIG_DEFAULT()` on the stack before
+  assignment (valid C); Kconfig always defines `EXAMPLE_PLATFORM_HTTP_PASSWORD`.
+
 ## [0.4.0] - 2026-12-16
 
 ### Added
