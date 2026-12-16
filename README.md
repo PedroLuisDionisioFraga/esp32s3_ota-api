@@ -251,6 +251,7 @@ The component posts nothing to the default event loop. If a task that did *not* 
 | [rollback](examples/rollback)    | Self-test after booting a new image, confirming it with `ota_api_trial_confirm()` or discarding it with `ota_api_trial_reject()`. |
 | [on_demand](examples/on_demand)  | Update triggered by a console command through the blocking `ota_api_update()`, with the reboot controlled by the application.  |
 | [advanced](examples/advanced)    | Everything together, driven from a console: live percentage, abort mid-download, version check, ranged download and operator-confirmed rollback. |
+| [platform](examples/platform)    | Platform single-GET (`disable_auto_redirect`) with `ota_server.py --platform-response` to rehearse Content-Length and Content-Type rules (0.3.12+). |
 
 [examples/common](examples/common) holds the shared local HTTPS server, which
 also generates its own self-signed certificate — no `openssl` needed on Windows

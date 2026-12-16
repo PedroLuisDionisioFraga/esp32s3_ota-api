@@ -23,8 +23,10 @@ command works from any example directory:
 
     python ../common/ota_server.py
     python ../common/ota_server.py --http
-    python ../common/ota_server.py ota 8070 certs --throttle-kbps 32
-    python ../common/ota_server.py ota 8070 certs --delay-per-request 2
+python ../common/ota_server.py ota 8070 certs --throttle-kbps 32
+python ../common/ota_server.py ota 8070 certs --delay-per-request 2
+python ../common/ota_server.py --platform-response good
+python ../common/ota_server.py --platform-response chunked
 
 Slow OTA lab: if the device pulls the image in one GET 200 (no partial 206 chunks),
 use --throttle-kbps. --delay-per-request only stacks when there are many HTTP requests
@@ -230,8 +232,73 @@ class OtaRequestHandler(http.server.SimpleHTTPRequestHandler):
     honour_range = True
     throttle_bps = 0
     delay_per_request_sec = 0.0
+    # When set (examples/platform), .bin GET responses follow platform OTA rules:
+    # good, chunked, text_plain, no_type, zero_length — see --platform-response.
+    platform_response = None
     # Bounds how long a connection a device left open can hold on to its thread
     timeout = 60
+
+    _PLATFORM_RESPONSES = frozenset({'good', 'chunked', 'text_plain', 'no_type', 'zero_length'})
+
+    def do_GET(self):
+        mode = self.platform_response
+        if mode is not None and self._is_firmware_path():
+            self._serve_platform_firmware(mode)
+            return
+        return super().do_GET()
+
+    def _is_firmware_path(self) -> bool:
+        path = self.path.split('?', 1)[0]
+        return path.endswith('.bin')
+
+    def _serve_platform_firmware(self, mode: str) -> None:
+        if mode not in self._PLATFORM_RESPONSES:
+            self.send_error(HTTPStatus.INTERNAL_SERVER_ERROR, f'unknown platform_response={mode!r}')
+            return
+
+        filesystem_path = self.translate_path(self.path)
+        if not os.path.isfile(filesystem_path):
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+
+        with open(filesystem_path, 'rb') as image:
+            body = image.read()
+
+        if self.delay_per_request_sec > 0:
+            time.sleep(self.delay_per_request_sec)
+
+        if mode == 'chunked':
+            self.send_response(HTTPStatus.OK)
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Transfer-Encoding', 'chunked')
+            self.end_headers()
+            chunk_size = 64 * 1024
+            offset = 0
+            while offset < len(body):
+                piece = body[offset : offset + chunk_size]
+                offset += len(piece)
+                self.wfile.write(f'{len(piece):X}\r\n'.encode())
+                self.wfile.write(piece)
+                self.wfile.write(b'\r\n')
+            self.wfile.write(b'0\r\n\r\n')
+            return
+
+        self.send_response(HTTPStatus.OK)
+        if mode == 'text_plain':
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.send_header('Content-Length', str(len(body)))
+        elif mode == 'no_type':
+            self.send_header('Content-Length', str(len(body)))
+        elif mode == 'zero_length':
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Length', '0')
+            body = b''
+        else:  # good
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        if body:
+            self.wfile.write(body)
 
     def copyfile(self, source, outputfile):
         if self.throttle_bps <= 0:
@@ -331,9 +398,12 @@ def build_server(
     keep_alive: bool = False,
     throttle_kbps: float = 0.0,
     delay_per_request_sec: float = 0.0,
+    platform_response: Optional[str] = None,
 ) -> http.server.ThreadingHTTPServer:
     """Server for image_dir over HTTPS, or over plain HTTP when cert_dir is None."""
     throttle_bps = int(throttle_kbps * 1024) if throttle_kbps > 0 else 0
+    if platform_response is not None and platform_response not in OtaRequestHandler._PLATFORM_RESPONSES:
+        raise ValueError(f'unsupported platform_response: {platform_response!r}')
     handler_class = type(
         'Handler',
         (OtaRequestHandler,),
@@ -342,6 +412,7 @@ def build_server(
             'protocol_version': 'HTTP/1.1' if keep_alive else 'HTTP/1.0',
             'throttle_bps': throttle_bps,
             'delay_per_request_sec': max(0.0, delay_per_request_sec),
+            'platform_response': platform_response,
         },
     )
     httpd = http.server.ThreadingHTTPServer(
@@ -368,6 +439,7 @@ def start_server(
     keep_alive: bool = False,
     throttle_kbps: float = 0.0,
     delay_per_request_sec: float = 0.0,
+    platform_response: Optional[str] = None,
 ) -> None:
     """Serve image_dir over HTTPS, or over plain HTTP when cert_dir is None."""
     httpd = build_server(
@@ -379,6 +451,7 @@ def start_server(
         keep_alive,
         throttle_kbps,
         delay_per_request_sec,
+        platform_response,
     )
     scheme = 'http' if cert_dir is None else 'https'
 
@@ -400,6 +473,9 @@ def start_server(
         print(f'Download throttle: {throttle_kbps:g} KiB/s ({int(throttle_kbps * 1024)} B/s)')
     if delay_per_request_sec > 0:
         print(f'Delay before each response body: {delay_per_request_sec:g} s')
+    if platform_response is not None:
+        print(f'Platform OTA response mode: {platform_response} (single GET, no Range on .bin)')
+        print('  Pair with examples/platform: disable_auto_redirect on the device.')
     for image in sorted(name for name in os.listdir(image_dir) if name.endswith('.bin')):
         print(f'  firmware upgrade url: {scheme}://{host_ip}:{server_port}/{image}')
     httpd.serve_forever()
@@ -452,6 +528,17 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        '--platform-response',
+        choices=sorted(OtaRequestHandler._PLATFORM_RESPONSES),
+        default=None,
+        metavar='MODE',
+        help=(
+            'Platform single-GET lab: how to answer firmware .bin downloads '
+            '(good=octet-stream+CL, chunked, text_plain, no_type, zero_length). '
+            'For use with examples/platform and ota-api disable_auto_redirect.'
+        ),
+    )
+    parser.add_argument(
         'image_dir',
         nargs='?',
         default='ota',
@@ -470,6 +557,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     honour_range = not args.no_range
+    if args.platform_response is not None:
+        honour_range = False
 
     this_dir = os.path.dirname(os.path.realpath(__file__))
     host_ip = args.host or detect_host_ip()
@@ -482,6 +571,8 @@ def main() -> None:
     throttle_kbps = max(0.0, args.throttle_kbps)
     delay_per_request_sec = max(0.0, args.delay_per_request)
 
+    platform_response = args.platform_response
+
     if args.http:
         start_server(
             host_ip,
@@ -492,6 +583,7 @@ def main() -> None:
             args.keep_alive,
             throttle_kbps,
             delay_per_request_sec,
+            platform_response,
         )
     else:
         ensure_certificate(cert_dir, host_ip, args.regen_cert, not args.no_gen_cert)
@@ -504,6 +596,7 @@ def main() -> None:
             args.keep_alive,
             throttle_kbps,
             delay_per_request_sec,
+            platform_response,
         )
 
 

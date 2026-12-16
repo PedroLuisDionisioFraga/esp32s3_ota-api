@@ -1,0 +1,40 @@
+menu "Example Configuration"
+
+    config EXAMPLE_DEFAULT_FIRMWARE_UPGRADE_URL
+        string "default firmware upgrade url endpoint"
+        default "https://192.168.0.3:8070/hello_world.bin"
+        help
+            URL used by the 'ota' console command when it is called without an
+            argument. Must match the LAN IP printed by ota_server.py.
+
+    config EXAMPLE_SKIP_COMMON_NAME_CHECK
+        bool "Skip server certificate CN fieldcheck"
+        default n
+        help
+            Not needed with the certificate produced by examples/common/ota_server.py.
+
+    config EXAMPLE_PLATFORM_HTTP_USERNAME
+        string "HTTP Basic username (optional)"
+        default ""
+        help
+            When non-empty, sent with the platform download. Requires
+            CONFIG_ESP_HTTP_CLIENT_ENABLE_BASIC_AUTH=y (enabled in sdkconfig.defaults).
+
+    config EXAMPLE_PLATFORM_HTTP_PASSWORD
+        string "HTTP Basic password (optional)"
+        default ""
+        depends on EXAMPLE_PLATFORM_HTTP_USERNAME != ""
+        help
+            Password paired with EXAMPLE_PLATFORM_HTTP_USERNAME.
+
+    config EXAMPLE_PLATFORM_CONNECT_TIMEOUT_MS
+        int "TCP/TLS connect timeout (ms)"
+        default 15000
+        range 1000 120000
+
+    config EXAMPLE_PLATFORM_READ_TIMEOUT_MS
+        int "Per-read timeout (ms)"
+        default 30000
+        range 1000 300000
+
+endmenu

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-16
+
+### Added
+
+- **examples/platform**: console-driven lab for `disable_auto_redirect` (platform
+  single-GET downloads). Documents expected errors for the 0.3.12 header rules.
+- **ota_server.py** `--platform-response {good,chunked,text_plain,no_type,zero_length}`:
+  serves `.bin` firmware with responses that exercise positive `Content-Length`,
+  chunked bodies, and `Content-Type` handling.
+
 ## [0.3.13] - 2026-12-16
 
 ### Fixed
