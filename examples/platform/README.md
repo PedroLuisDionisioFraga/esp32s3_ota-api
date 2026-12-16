@@ -3,8 +3,8 @@
 Demonstrates **authenticated platform-style** firmware delivery: a single HTTPS GET
 with `ota_api_config_t::disable_auto_redirect`, the same path the SBC-WXXX OTA
 service uses. Redirects are rejected, `Content-Length` must be positive before the
-OTA slot is touched, and a present `Content-Type` must be
-`application/octet-stream` (see ota-api **0.3.12+**).
+OTA slot is touched, and `Content-Type` must be
+`application/octet-stream` (see ota-api **0.4.2+**).
 
 ## Quick start
 
@@ -36,7 +36,7 @@ Restart `ota_server.py` with each mode, then run `ota` again:
 | `good` | `ESP_OK` when the image is accepted |
 | `chunked` | `ESP_ERR_INVALID_RESPONSE` (chunked / no positive CL) |
 | `text_plain` | `ESP_ERR_INVALID_RESPONSE` (wrong Content-Type) |
-| `no_type` | `ESP_OK` with **Content-Type header absent; continuing** in the log |
+| `no_type` | `ESP_ERR_INVALID_RESPONSE` (**Content-Type header required**) |
 | `zero_length` | `ESP_ERR_INVALID_RESPONSE` |
 
 Type `lab` on the console for the same table.

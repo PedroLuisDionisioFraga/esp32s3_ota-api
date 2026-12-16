@@ -47,7 +47,45 @@ typedef struct
   psa_hash_operation_t hash;
   bool hash_open;
   uint8_t *buf;
+  char content_type[64];
+  bool have_content_type;
 } direct_ctx_t;
+
+/** Platform GET (OTA-16): capture Content-Type; esp_http_client_get_header() can miss it on some IDF paths. */
+static esp_err_t direct_http_event(esp_http_client_event_t *evt)
+{
+  direct_ctx_t *ctx = (direct_ctx_t *)evt->user_data;
+  if (ctx != NULL && evt->event_id == HTTP_EVENT_ON_HEADER && evt->header_key != NULL && evt->header_value != NULL &&
+      strcasecmp(evt->header_key, "Content-Type") == 0)
+  {
+    strlcpy(ctx->content_type, evt->header_value, sizeof(ctx->content_type));
+    ctx->have_content_type = true;
+  }
+  return ESP_OK;
+}
+
+static esp_err_t validate_content_type(const char *raw)
+{
+  if (raw == NULL || raw[0] == '\0')
+  {
+    ESP_LOGE(TAG, "Download refused: Content-Type header required");
+    return ESP_ERR_INVALID_RESPONSE;
+  }
+  char content_type[64];
+  strlcpy(content_type, raw, sizeof(content_type));
+  char *semi = strchr(content_type, ';');
+  if (semi != NULL)
+    *semi = '\0';
+  size_t n = strlen(content_type);
+  while (n > 0 && (content_type[n - 1] == ' ' || content_type[n - 1] == '\t'))
+    content_type[--n] = '\0';
+  if (strcasecmp(content_type, "application/octet-stream") != 0)
+  {
+    ESP_LOGE(TAG, "Download refused: Content-Type '%s' (expected application/octet-stream)", content_type);
+    return ESP_ERR_INVALID_RESPONSE;
+  }
+  return ESP_OK;
+}
 
 /**
  * esp_http_client_read() answers a read timeout with the bytes it already has instead of an error, so a server that
@@ -165,24 +203,15 @@ static esp_err_t transfer(const ota_api_config_t *config, direct_ctx_t *ctx)
       return ESP_ERR_INVALID_RESPONSE;
     }
 
-    char *header_value = NULL;
-    if (esp_http_client_get_header(ctx->client, "Content-Type", &header_value) == ESP_OK && header_value != NULL)
-    {
-      char content_type[64];
-      snprintf(content_type, sizeof(content_type), "%s", header_value);
-      char *semi = strchr(content_type, ';');
-      if (semi != NULL)
-        *semi = '\0';
-      if (strcasecmp(content_type, "application/octet-stream") != 0)
-      {
-        ESP_LOGE(TAG, "Download refused: Content-Type '%s' (expected application/octet-stream)", content_type);
-        return ESP_ERR_INVALID_RESPONSE;
-      }
-    }
-    else
-    {
-      ESP_LOGW(TAG, "Content-Type header absent; continuing");
-    }
+    const char *ctype = NULL;
+    char *hdr_val = NULL;
+    if (esp_http_client_get_header(ctx->client, "Content-Type", &hdr_val) == ESP_OK && hdr_val != NULL)
+      ctype = hdr_val;
+    else if (ctx->have_content_type)
+      ctype = ctx->content_type;
+    esp_err_t ctype_err = validate_content_type(ctype);
+    if (ctype_err != ESP_OK)
+      return ctype_err;
   }
 
   const esp_partition_t *part = esp_ota_get_next_update_partition(NULL);
@@ -369,6 +398,8 @@ esp_err_t ota_api_run_direct(const ota_api_config_t *config)
   ESP_LOGI(TAG, "Downloading update from %s (single GET, no redirects)", config->url);
 
   direct_ctx_t ctx = {0};
+  http_config.event_handler = direct_http_event;
+  http_config.user_data = &ctx;
   ctx.client = esp_http_client_init(&http_config);
   if (!ctx.client)
     return ESP_ERR_NO_MEM;

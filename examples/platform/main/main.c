@@ -138,7 +138,7 @@ static int cmd_lab(int argc, char **argv)
   printf("  good       -> ESP_OK (image must differ from the running build)\n");
   printf("  chunked    -> ESP_ERR_INVALID_RESPONSE (positive Content-Length required)\n");
   printf("  text_plain -> ESP_ERR_INVALID_RESPONSE (wrong Content-Type)\n");
-  printf("  no_type    -> ESP_OK with a warning in the device log\n");
+  printf("  no_type    -> ESP_ERR_INVALID_RESPONSE (Content-Type header required)\n");
   printf("  zero_length-> ESP_ERR_INVALID_RESPONSE\n");
   return 0;
 }

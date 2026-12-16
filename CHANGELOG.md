@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-16
+
+### Fixed
+
+- Platform downloads (`partial_download == false`): require `Content-Type:
+  application/octet-stream`; a missing header is refused (`ESP_ERR_INVALID_RESPONSE`).
+  Capture `Content-Type` from `HTTP_EVENT_ON_HEADER` when
+  `esp_http_client_get_header()` does not see it (for example with
+  `CONFIG_ESP_HTTP_CLIENT_SAVE_RESPONSE_HEADERS` disabled).
+
+### Changed
+
+- **examples/platform** lab: `no_type` now expects `ESP_ERR_INVALID_RESPONSE`
+  instead of continuing without `Content-Type`.
+
 ## [0.4.1] - 2026-12-16
 
 ### Fixed
