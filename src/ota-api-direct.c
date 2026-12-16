@@ -165,9 +165,11 @@ static esp_err_t transfer(const ota_api_config_t *config, direct_ctx_t *ctx)
       return ESP_ERR_INVALID_RESPONSE;
     }
 
-    char content_type[64];
-    if (esp_http_client_get_header(ctx->client, "Content-Type", content_type, sizeof(content_type)) == ESP_OK)
+    char *header_value = NULL;
+    if (esp_http_client_get_header(ctx->client, "Content-Type", &header_value) == ESP_OK && header_value != NULL)
     {
+      char content_type[64];
+      snprintf(content_type, sizeof(content_type), "%s", header_value);
       char *semi = strchr(content_type, ';');
       if (semi != NULL)
         *semi = '\0';
