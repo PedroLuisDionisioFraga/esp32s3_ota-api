@@ -119,8 +119,18 @@ jobs:
         shell: bash
         run: |
           version="${{ steps.version.outputs.version }}"
-          on_registry=$(curl -sf "https://components.espressif.com/api/components/${NAMESPACE}/${COMPONENT}" \
-            | python3 -c "import json,sys; print(str(any(v['version'] == sys.argv[1] for v in json.load(sys.stdin)['versions'])).lower())" "$version")
+          on_registry=false
+
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if curl -sf "https://components.espressif.com/api/components/${NAMESPACE}/${COMPONENT}" \
+              | python3 -c "import json,sys; print(str(any(v['version'] == sys.argv[1] for v in json.load(sys.stdin)['versions'])).lower())" "$version" \
+              | grep -qx true; then
+              on_registry=true
+              break
+            fi
+            echo "Waiting for registry to index $version (${attempt}/12)..."
+            sleep 15
+          done
 
           if [ "$on_registry" != "true" ]; then
             echo "::error::Version $version is not on the ESP Component Registry after upload."
