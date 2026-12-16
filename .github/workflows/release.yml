@@ -53,23 +53,13 @@ jobs:
         shell: bash
         run: |
           version="${{ steps.version.outputs.version }}"
-          published=false
-
-          for attempt in 1 2 3 4 5 6; do
-            if curl -sf "https://components.espressif.com/api/components/${NAMESPACE}/${COMPONENT}" \
-              | python3 -c "import json,sys; print(str(any(v['version'] == sys.argv[1] for v in json.load(sys.stdin)['versions'])).lower())" "$version" \
-              | grep -qx true; then
-              published=true
-              break
-            fi
-            echo "Registry check attempt ${attempt}/6: $version not indexed yet, waiting..."
-            sleep 15
-          done
-
-          echo "published=$published" >> "$GITHUB_OUTPUT"
-
-          if [ "$published" = "true" ]; then
+          if python3 .github/scripts/registry_has_version.py \
+            "$NAMESPACE" "$COMPONENT" "$version" \
+            --attempts 3 --sleep-sec 5; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
             echo "::notice::Version $version is already on the ESP Component Registry; upload step will be skipped."
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create GitHub release
@@ -119,25 +109,12 @@ jobs:
         shell: bash
         run: |
           version="${{ steps.version.outputs.version }}"
-          on_registry=false
-
-          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            if curl -sf "https://components.espressif.com/api/components/${NAMESPACE}/${COMPONENT}" \
-              | python3 -c "import json,sys; print(str(any(v['version'] == sys.argv[1] for v in json.load(sys.stdin)['versions'])).lower())" "$version" \
-              | grep -qx true; then
-              on_registry=true
-              break
-            fi
-            echo "Waiting for registry to index $version (${attempt}/12)..."
-            sleep 15
-          done
-
-          if [ "$on_registry" != "true" ]; then
-            echo "::error::Version $version is not on the ESP Component Registry after upload."
+          if ! python3 .github/scripts/registry_has_version.py \
+            "$NAMESPACE" "$COMPONENT" "$version" \
+            --attempts 24 --sleep-sec 20; then
             if [ "${{ steps.upload.outcome }}" = "failure" ]; then
               echo "Upload step failed; see logs above."
             fi
             exit 1
           fi
-
           echo "Registry lists ota-api $version (upload skipped or succeeded)."
