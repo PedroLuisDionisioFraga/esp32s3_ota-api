@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.12] - 2026-12-16
+
+### Added
+
+- Platform downloads (`partial_download == false`): require a positive `Content-Length`
+  and refuse chunked bodies before `esp_ota_begin` (`ESP_ERR_INVALID_RESPONSE`).
+- When `Content-Type` is present it must be `application/octet-stream`; a missing type
+  logs a warning and the download continues.
+
+### Fixed
+
+- `esp_ota_set_boot_partition` failures are reported as `ESP_ERR_OTA_VALIDATE_FAILED`
+  so application policy can record an image fault (G1/20) instead of a transfer fault.
+
 ## [0.3.11] - 2026-12-01
 
 ### Added
