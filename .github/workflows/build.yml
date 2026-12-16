@@ -21,7 +21,7 @@ jobs:
         idf_target: ["esp32", "esp32s3", "esp32c3", "esp32c6", "esp32h2"]
         # One entry per buildable project under examples/ (examples/common is
         # shared assets, not a project).
-        example: ["basic", "rollback", "on_demand", "advanced"]
+        example: ["basic", "rollback", "on_demand", "advanced", "platform"]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

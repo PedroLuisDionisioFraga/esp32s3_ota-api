@@ -218,3 +218,39 @@ def test_command_line_selects_range_and_keep_alive():
     assert ota_server.parse_args(['--http']).keep_alive is False
     args = ota_server.parse_args(['--http', '--no-range', '--keep-alive'])
     assert args.no_range is True and args.keep_alive is True
+
+
+@pytest.mark.parametrize(
+    'mode,expect_type,expect_cl,expect_chunked,body_len',
+    [
+        ('good', 'application/octet-stream', str(IMAGE_SIZE), None, IMAGE_SIZE),
+        ('text_plain', 'text/plain; charset=utf-8', str(IMAGE_SIZE), None, IMAGE_SIZE),
+        ('no_type', None, str(IMAGE_SIZE), None, IMAGE_SIZE),
+        ('zero_length', 'application/octet-stream', '0', None, 0),
+        ('chunked', 'application/octet-stream', None, 'chunked', IMAGE_SIZE),
+    ],
+)
+def test_platform_response_headers(serve, mode, expect_type, expect_cl, expect_chunked, body_len):
+    port = serve(platform_response=mode)
+    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
+    try:
+        conn.request('GET', f'/{IMAGE_NAME}')
+        response = conn.getresponse()
+        body = response.read()
+    finally:
+        conn.close()
+
+    assert response.status == 200
+    if expect_type is not None:
+        assert response.getheader('Content-Type') == expect_type
+    else:
+        assert response.getheader('Content-Type') is None
+    if expect_cl is not None:
+        assert response.getheader('Content-Length') == expect_cl
+    else:
+        assert response.getheader('Content-Length') is None
+    if expect_chunked:
+        assert response.getheader('Transfer-Encoding') == expect_chunked
+    assert len(body) == body_len
+    if body_len:
+        assert body == IMAGE

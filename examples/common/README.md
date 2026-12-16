@@ -28,7 +28,7 @@ auto-detected LAN IP. The script prints the exact URL to paste into
 
 Relative paths are resolved against the script's own directory, not the current
 one, so the command above works unchanged from `examples/basic`,
-`examples/rollback` and `examples/on_demand`.
+`examples/rollback`, `examples/on_demand` and `examples/platform`.
 
 To override the defaults:
 
@@ -113,3 +113,16 @@ copy it in:
 ```bash
 cp build/my_project.bin ../common/ota/
 ```
+
+## Platform OTA lab (`--platform-response`)
+
+For [examples/platform](../platform), serve firmware with explicit single-GET
+semantics (no Range on `.bin`):
+
+```bash
+python ../common/ota_server.py --platform-response good
+python ../common/ota_server.py --platform-response chunked
+```
+
+See `examples/platform/README.md` for the full table of modes and expected
+`esp_err_t` values on the device.
